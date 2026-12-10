@@ -1,0 +1,176 @@
+<header class="cabecera-dialogo">
+  <button mat-icon-button type="button" class="cerrar" aria-label="Cerrar" (click)="cancelar()">
+    <mat-icon>close</mat-icon>
+  </button>
+  <h2 mat-dialog-title>{{ titulo }}</h2>
+</header>
+
+<form [formGroup]="form" (ngSubmit)="guardar()" novalidate>
+  <mat-dialog-content>
+    @if (errorServidor()) {
+      <div class="alerta-error" role="alert">
+        <mat-icon>error</mat-icon>
+        <span>{{ errorServidor() }}</span>
+      </div>
+    }
+
+    <!-- 1. Identificación -->
+    <fieldset formGroupName="identificacion">
+      <legend><mat-icon>qr_code_2</mat-icon> Identificación</legend>
+
+      <mat-form-field appearance="outline">
+        <mat-label>SKU</mat-label>
+        <input matInput formControlName="sku" placeholder="MED-0001" maxlength="8"
+               autocomplete="off" class="mayusculas" />
+        @if (identificacion.sku.pending) {
+          <mat-spinner matSuffix diameter="18" />
+        }
+        @if (modoEdicion) {
+          <mat-hint>El SKU no se puede modificar.</mat-hint>
+        } @else {
+          <mat-hint>Formato: 3 letras, guion y 4 dígitos (ej. MED-4821)</mat-hint>
+        }
+        @if (identificacion.sku.hasError('required')) {
+          <mat-error>El SKU es obligatorio.</mat-error>
+        } @else if (identificacion.sku.hasError('pattern')) {
+          <mat-error>Formato inválido. Use AAA-0000 en mayúsculas (ej. MED-4821).</mat-error>
+        } @else if (identificacion.sku.hasError('skuDuplicado')) {
+          <mat-error>Este SKU ya está registrado.</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Código de barras (EAN-13)</mat-label>
+        <mat-icon matPrefix class="prefijo">qr_code_scanner</mat-icon>
+        <input matInput formControlName="codigoBarras" inputmode="numeric" maxlength="13"
+               placeholder="7751000000011" autocomplete="off" />
+        @if (identificacion.codigoBarras.pending) {
+          <mat-spinner matSuffix diameter="18" />
+        }
+        <mat-hint>13 dígitos, único en el sistema</mat-hint>
+        @if (identificacion.codigoBarras.hasError('required')) {
+          <mat-error>El código de barras es obligatorio.</mat-error>
+        } @else if (identificacion.codigoBarras.hasError('ean13Formato')) {
+          <mat-error>Debe tener exactamente 13 dígitos.</mat-error>
+        } @else if (identificacion.codigoBarras.hasError('ean13Control')) {
+          <mat-error>Dígito de control inválido.</mat-error>
+        } @else if (identificacion.codigoBarras.hasError('codigoBarrasDuplicado')) {
+          <mat-error>Este código ya pertenece a otro producto.</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="ancho-completo">
+        <mat-label>Nombre del producto</mat-label>
+        <input matInput formControlName="nombre" maxlength="80" />
+        <mat-hint align="end">{{ identificacion.nombre.value.length }}/80</mat-hint>
+        @if (identificacion.nombre.hasError('required')) {
+          <mat-error>El nombre es obligatorio.</mat-error>
+        } @else if (identificacion.nombre.hasError('minlength')) {
+          <mat-error>Mínimo 4 caracteres.</mat-error>
+        } @else if (identificacion.nombre.hasError('maxlength')) {
+          <mat-error>Máximo 80 caracteres.</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Categoría</mat-label>
+        <mat-select formControlName="categoria">
+          @for (c of categorias; track c) {
+            <mat-option [value]="c">{{ c }}</mat-option>
+          }
+        </mat-select>
+        @if (identificacion.categoria.hasError('required')) {
+          <mat-error>Seleccione una categoría.</mat-error>
+        }
+      </mat-form-field>
+    </fieldset>
+
+    <!-- 2. Precios y rentabilidad (validación cruzada) -->
+    <fieldset formGroupName="precios">
+      <legend><mat-icon>payments</mat-icon> Precios y rentabilidad</legend>
+
+      @if (!puedeEditarPrecios) {
+        <p class="aviso-rol"><mat-icon inline>lock</mat-icon> Solo el supervisor puede cambiar los precios.</p>
+      }
+
+      <mat-form-field appearance="outline">
+        <mat-label>Costo de compra</mat-label>
+        <span matTextPrefix>S/&nbsp;</span>
+        <input matInput type="number" step="0.01" min="0" formControlName="costoCompra" />
+        @if (precios.controls.costoCompra.hasError('required')) {
+          <mat-error>El costo es obligatorio.</mat-error>
+        } @else if (precios.controls.costoCompra.hasError('min')) {
+          <mat-error>Debe ser mayor a 0.</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Precio de venta</mat-label>
+        <span matTextPrefix>S/&nbsp;</span>
+        <input matInput type="number" step="0.01" min="0" formControlName="precioVenta" />
+        @if (precios.controls.precioVenta.hasError('required')) {
+          <mat-error>El precio es obligatorio.</mat-error>
+        } @else if (precios.controls.precioVenta.hasError('min')) {
+          <mat-error>Debe ser mayor a 0.</mat-error>
+        }
+      </mat-form-field>
+
+      @if (precios.hasError('precioNoRentable') &&
+           (precios.controls.precioVenta.touched || precios.controls.costoCompra.touched)) {
+        <p class="error-grupo" role="alert">
+          <mat-icon inline>warning</mat-icon>
+          El precio de venta debe ser mayor que el costo de compra (no hay margen de ganancia).
+        </p>
+      }
+    </fieldset>
+
+    <!-- 3. Control de inventario (validación condicional) -->
+    <fieldset formGroupName="inventario">
+      <legend><mat-icon>inventory</mat-icon> Control de inventario</legend>
+
+      <mat-form-field appearance="outline">
+        <mat-label>{{ modoEdicion ? 'Stock actual' : 'Stock inicial' }}</mat-label>
+        <input matInput type="number" step="1" min="0" formControlName="stockInicial" />
+        @if (modoEdicion) {
+          <mat-hint>Se modifica solo con movimientos (kardex).</mat-hint>
+        }
+        @if (inventario.stockInicial.hasError('required')) {
+          <mat-error>El stock inicial es obligatorio.</mat-error>
+        } @else if (inventario.stockInicial.hasError('enteroNoNegativo')) {
+          <mat-error>Debe ser un entero mayor o igual a 0.</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Stock mínimo</mat-label>
+        <input matInput type="number" step="1" min="1" formControlName="stockMinimo" />
+        @if (inventario.stockMinimo.hasError('required')) {
+          <mat-error>El stock mínimo es obligatorio.</mat-error>
+        } @else if (inventario.stockMinimo.hasError('enteroPositivo')) {
+          <mat-error>Debe ser un número entero positivo.</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-slide-toggle formControlName="esPerecedero" class="ancho-completo">
+        ¿Es producto perecedero?
+      </mat-slide-toggle>
+
+      @if (inventario.esPerecedero.value) {
+        <mat-form-field appearance="outline">
+          <mat-label>Fecha de vencimiento</mat-label>
+          <input matInput type="date" formControlName="fechaVencimiento" />
+          @if (inventario.fechaVencimiento.hasError('required')) {
+            <mat-error>La fecha es obligatoria para productos perecederos.</mat-error>
+          }
+        </mat-form-field>
+      }
+    </fieldset>
+  </mat-dialog-content>
+
+  <mat-dialog-actions class="pie-dialogo">
+    <button mat-button type="button" class="btn-enlace" (click)="cancelar()">Cancelar</button>
+    <button mat-flat-button type="submit" class="btn-primario" [disabled]="guardando() || form.pending">
+      @if (guardando()) { Guardando... } @else { {{ textoBoton }} }
+    </button>
+  </mat-dialog-actions>
+</form>

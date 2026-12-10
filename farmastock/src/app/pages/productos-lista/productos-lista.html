@@ -1,0 +1,253 @@
+<!-- Encabezado -->
+<section class="hero">
+  <div>
+    <p class="saludo">Panel del {{ rol.esSupervisor() ? 'supervisor' : 'operador' }}</p>
+    <h1>Catálogo de productos</h1>
+    <p class="subtitulo">Busque, registre y audite las existencias de la farmacia en tiempo real.</p>
+  </div>
+  <span [matTooltip]="rol.puede('crear-producto') ? '' : 'Solo el supervisor puede crear productos'">
+    <button mat-flat-button class="btn-primario" (click)="abrirDialogo()"
+            [disabled]="!rol.puede('crear-producto')">
+      <mat-icon>add</mat-icon> Nuevo Producto
+    </button>
+  </span>
+</section>
+
+<!-- Buscador tipo "píldora" -->
+<section class="buscador" role="search">
+  <label class="seccion texto">
+    <span class="etiqueta">Buscar</span>
+    <input [formControl]="busqueda" placeholder="Nombre, SKU o categoría" autocomplete="off"
+           aria-label="Buscar por nombre, SKU o categoría" />
+  </label>
+  @if (busqueda.value) {
+    <button mat-icon-button class="limpiar" aria-label="Limpiar búsqueda" (click)="busqueda.setValue('')">
+      <mat-icon>close</mat-icon>
+    </button>
+  }
+  <span class="separador"></span>
+  <button type="button" class="seccion stock" [class.activo]="soloCriticos.value"
+          [attr.aria-pressed]="soloCriticos.value"
+          (click)="soloCriticos.setValue(!soloCriticos.value)">
+    <span class="etiqueta">Stock</span>
+    <span class="valor">{{ soloCriticos.value ? 'Solo stock crítico' : 'Todos los niveles' }}</span>
+  </button>
+  <span class="lupa" [class.girando]="cargando()" aria-hidden="true">
+    <mat-icon>{{ cargando() ? 'autorenew' : 'search' }}</mat-icon>
+  </span>
+</section>
+
+<!-- Resumen -->
+<section class="resumen">
+  <div class="stat">
+    <span class="icono neutro"><mat-icon>inventory_2</mat-icon></span>
+    <div><strong>{{ productos().length }}</strong><span>Productos encontrados</span></div>
+  </div>
+  <div class="stat">
+    <span class="icono rojo"><mat-icon>trending_down</mat-icon></span>
+    <div><strong>{{ totalCriticos() }}</strong><span>Con stock crítico</span></div>
+  </div>
+  <div class="stat">
+    <span class="icono ambar"><mat-icon>event_busy</mat-icon></span>
+    <div><strong>{{ totalPorVencer() }}</strong><span>Por vencer o vencidos</span></div>
+  </div>
+</section>
+
+<!-- Barra de herramientas de resultados -->
+<div class="herramientas">
+  <div class="izquierda">
+    @if (categoria.value) {
+      <span class="chip-categoria"><mat-icon>{{ iconoCategoria[categoria.value] }}</mat-icon></span>
+    }
+    <h2>{{ categoria.value || 'Todos los productos' }}</h2>
+    @if (hayFiltros()) {
+      <button mat-button class="btn-enlace" (click)="limpiarFiltros()">Limpiar filtros</button>
+    }
+  </div>
+  <div class="selector-vista" role="group" aria-label="Tipo de vista">
+    <button type="button" [class.activa]="vista() === 'tabla'" (click)="vista.set('tabla')"
+            matTooltip="Vista de tabla" aria-label="Vista de tabla">
+      <mat-icon>table_rows</mat-icon>
+    </button>
+    <button type="button" [class.activa]="vista() === 'tarjetas'" (click)="vista.set('tarjetas')"
+            matTooltip="Vista de tarjetas" aria-label="Vista de tarjetas">
+      <mat-icon>grid_view</mat-icon>
+    </button>
+  </div>
+</div>
+
+<!-- Feedback visual mientras switchMap resuelve la petición -->
+<mat-progress-bar class="progreso" mode="indeterminate" [class.oculta]="!cargando()" />
+
+@if (error()) {
+  <div class="aviso-error" role="alert">
+    <mat-icon>cloud_off</mat-icon>
+    <span>{{ error() }}</span>
+  </div>
+}
+
+<!-- Vista de TABLA (Angular Material) -->
+<div class="contenedor-tabla" [hidden]="vista() !== 'tabla'">
+  <table mat-table [dataSource]="dataSource" matSort>
+    <ng-container matColumnDef="sku">
+      <th mat-header-cell *matHeaderCellDef mat-sort-header>SKU</th>
+      <td mat-cell *matCellDef="let p">
+        <span class="sku">{{ p.sku }}</span>
+        <span class="codigo-barras">{{ p.codigoBarras }}</span>
+      </td>
+    </ng-container>
+
+    <ng-container matColumnDef="nombre">
+      <th mat-header-cell *matHeaderCellDef mat-sort-header>Producto</th>
+      <td mat-cell *matCellDef="let p">
+        <div class="celda-producto">
+          <span class="mini-icono"><mat-icon>{{ iconoCategoria[p.categoria] ?? 'medication' }}</mat-icon></span>
+          <div>
+            <span class="nombre">{{ p.nombre }}</span>
+            @if (!p.activo) { <span class="badge inactivo">Descontinuado</span> }
+          </div>
+        </div>
+      </td>
+    </ng-container>
+
+    <ng-container matColumnDef="categoria">
+      <th mat-header-cell *matHeaderCellDef mat-sort-header>Categoría</th>
+      <td mat-cell *matCellDef="let p" class="suave">{{ p.categoria }}</td>
+    </ng-container>
+
+    <ng-container matColumnDef="precioVenta">
+      <th mat-header-cell *matHeaderCellDef mat-sort-header class="num">Precio</th>
+      <td mat-cell *matCellDef="let p" class="num"
+          [matTooltip]="'Costo: ' + (p.costoCompra | currency: 'PEN' : 'symbol')">
+        <strong>{{ p.precioVenta | currency: 'PEN' : 'symbol' }}</strong>
+      </td>
+    </ng-container>
+
+    <ng-container matColumnDef="stock">
+      <th mat-header-cell *matHeaderCellDef mat-sort-header>Stock</th>
+      <td mat-cell *matCellDef="let p">
+        @let critico = estadoStock(p) === 'critico';
+        <span class="badge" [class.ok]="!critico" [class.critico]="critico"
+              [matTooltip]="'Stock mínimo: ' + p.stockMinimo">
+          <span class="punto"></span>{{ p.stockActual }} / {{ p.stockMinimo }}
+        </span>
+      </td>
+    </ng-container>
+
+    <ng-container matColumnDef="vencimiento">
+      <th mat-header-cell *matHeaderCellDef>Vencimiento</th>
+      <td mat-cell *matCellDef="let p">
+        @switch (estadoVencimiento(p)) {
+          @case ('vencido') {
+            <span class="badge critico">Vencido · {{ p.fechaVencimiento | date: 'dd/MM/yy' }}</span>
+          }
+          @case ('por-vencer') {
+            <span class="badge aviso">Por vencer · {{ p.fechaVencimiento | date: 'dd/MM/yy' }}</span>
+          }
+          @case ('vigente') {
+            <span class="suave">{{ p.fechaVencimiento | date: 'dd MMM yyyy' }}</span>
+          }
+          @default {
+            <span class="suave">No perecedero</span>
+          }
+        }
+      </td>
+    </ng-container>
+
+    <ng-container matColumnDef="acciones">
+      <th mat-header-cell *matHeaderCellDef class="num"></th>
+      <td mat-cell *matCellDef="let p" class="num acciones">
+        <a mat-icon-button matTooltip="Ver kardex" aria-label="Ver kardex"
+           routerLink="/kardex" [queryParams]="{ producto: p.id }">
+          <mat-icon>receipt_long</mat-icon>
+        </a>
+        <button mat-icon-button matTooltip="Editar" aria-label="Editar" (click)="abrirDialogo(p)">
+          <mat-icon>edit</mat-icon>
+        </button>
+        <span [matTooltip]="!rol.puede('descontinuar') ? 'Solo el supervisor puede descontinuar' : (p.activo ? 'Descontinuar' : 'Reactivar')">
+          <button mat-icon-button [disabled]="!rol.puede('descontinuar')"
+                  [attr.aria-label]="p.activo ? 'Descontinuar' : 'Reactivar'" (click)="cambiarEstado(p)">
+            <mat-icon>{{ p.activo ? 'block' : 'restore' }}</mat-icon>
+          </button>
+        </span>
+      </td>
+    </ng-container>
+
+    <tr mat-header-row *matHeaderRowDef="columnas; sticky: true"></tr>
+    <tr mat-row *matRowDef="let p; columns: columnas" [class.fila-inactiva]="!p.activo"></tr>
+
+    <tr class="mat-row" *matNoDataRow>
+      <td class="mat-cell vacio" [attr.colspan]="columnas.length">
+        @if (!cargando() && !error()) {
+          <mat-icon>search_off</mat-icon>
+          <span>No encontramos productos con esos filtros.</span>
+        }
+      </td>
+    </tr>
+  </table>
+</div>
+
+<!-- Vista de TARJETAS -->
+@if (vista() === 'tarjetas') {
+  <div class="cuadricula">
+    @for (p of paginaActual$ | async; track p.id) {
+      @let critico = estadoStock(p) === 'critico';
+      @let venc = estadoVencimiento(p);
+      <article class="tarjeta" [class.inactiva]="!p.activo">
+        <div class="portada" [attr.data-categoria]="p.categoria">
+          <mat-icon class="icono-grande">{{ iconoCategoria[p.categoria] ?? 'medication' }}</mat-icon>
+
+          @if (!p.activo) {
+            <span class="etiqueta-flotante">Descontinuado</span>
+          } @else if (critico) {
+            <span class="etiqueta-flotante critico">Stock crítico</span>
+          } @else if (venc === 'por-vencer' || venc === 'vencido') {
+            <span class="etiqueta-flotante aviso">{{ venc === 'vencido' ? 'Vencido' : 'Por vencer' }}</span>
+          }
+
+          <button mat-icon-button class="boton-flotante" matTooltip="Editar" aria-label="Editar"
+                  (click)="abrirDialogo(p)">
+            <mat-icon>edit</mat-icon>
+          </button>
+        </div>
+
+        <div class="info">
+          <div class="fila">
+            <h3>{{ p.nombre }}</h3>
+          </div>
+          <p class="suave">{{ p.categoria }} · <span class="sku">{{ p.sku }}</span></p>
+          <p class="suave">
+            @if (p.esPerecedero && p.fechaVencimiento) {
+              Vence {{ p.fechaVencimiento | date: 'dd MMM yyyy' }}
+            } @else {
+              No perecedero
+            }
+          </p>
+          <div class="fila pie">
+            <span><strong>{{ p.precioVenta | currency: 'PEN' : 'symbol' }}</strong> <span class="suave precio-etiqueta">precio venta</span></span>
+            <span class="badge" [class.ok]="!critico" [class.critico]="critico">
+              <span class="punto"></span>{{ p.stockActual }} / {{ p.stockMinimo }}
+            </span>
+          </div>
+          <div class="acciones-tarjeta">
+            <a mat-button class="btn-enlace" routerLink="/kardex" [queryParams]="{ producto: p.id }">Kardex</a>
+            @if (rol.puede('descontinuar')) {
+              <button mat-button class="btn-enlace" (click)="cambiarEstado(p)">
+                {{ p.activo ? 'Descontinuar' : 'Reactivar' }}
+              </button>
+            }
+          </div>
+        </div>
+      </article>
+    } @empty {
+      @if (!cargando() && !error()) {
+        <div class="vacio">
+          <mat-icon>search_off</mat-icon>
+          <span>No encontramos productos con esos filtros.</span>
+        </div>
+      }
+    }
+  </div>
+}
+
+<mat-paginator class="paginador" [pageSizeOptions]="[6, 12, 24, 48]" [pageSize]="12" showFirstLastButtons />

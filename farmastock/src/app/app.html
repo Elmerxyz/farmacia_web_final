@@ -1,0 +1,65 @@
+<mat-sidenav-container class="layout">
+  <!-- Menú lateral -->
+  <mat-sidenav class="lateral" [mode]="esMovil() ? 'over' : 'side'" [opened]="!esMovil()"
+               [fixedInViewport]="true" aria-label="Menú principal">
+    <div class="panel">
+    <a routerLink="/productos" class="marca" aria-label="FarmaStock, inicio">
+      <span class="logo"><mat-icon>local_pharmacy</mat-icon></span>
+      <span class="nombre">farmastock</span>
+    </a>
+
+    <nav class="menu">
+      <p class="titulo-seccion">General</p>
+      <a routerLink="/productos" routerLinkActive="activo" [routerLinkActiveOptions]="activoExacto">
+        <mat-icon>storefront</mat-icon><span>Catálogo</span>
+      </a>
+      <a routerLink="/kardex" routerLinkActive="activo" [routerLinkActiveOptions]="activoRuta">
+        <mat-icon>swap_vert</mat-icon><span>Kardex</span>
+      </a>
+
+      <p class="titulo-seccion">Categorías</p>
+      @for (c of categorias; track c) {
+        <a routerLink="/productos" [queryParams]="{ categoria: c }" routerLinkActive="activo"
+           [routerLinkActiveOptions]="activoExacto">
+          <mat-icon>{{ iconoCategoria[c] }}</mat-icon><span>{{ c }}</span>
+        </a>
+      }
+    </nav>
+
+    <div class="usuario">
+      <div class="identidad">
+        <span class="avatar" [class.operador]="!rol.esSupervisor()">{{ rol.iniciales() }}</span>
+        <div class="datos">
+          <strong>{{ rol.nombre() }}</strong>
+          <span>{{ rol.esSupervisor() ? 'Acceso completo' : 'Sin cambio de precios' }}</span>
+        </div>
+      </div>
+      <div class="cambio-rol" role="radiogroup" aria-label="Rol de usuario">
+        <button type="button" role="radio" [attr.aria-checked]="rol.esSupervisor()"
+                [class.activo]="rol.esSupervisor()" (click)="rol.cambiar('supervisor')">Supervisor</button>
+        <button type="button" role="radio" [attr.aria-checked]="!rol.esSupervisor()"
+                [class.activo]="!rol.esSupervisor()" (click)="rol.cambiar('operador')">Operador</button>
+      </div>
+    </div>
+    </div>
+  </mat-sidenav>
+
+  <!-- Contenido -->
+  <mat-sidenav-content class="contenido">
+    @if (esMovil()) {
+      <header class="barra-movil">
+        <button mat-icon-button aria-label="Abrir menú" (click)="sidenav().toggle()">
+          <mat-icon>menu</mat-icon>
+        </button>
+        <a routerLink="/productos" class="marca compacta">
+          <span class="logo"><mat-icon>local_pharmacy</mat-icon></span>
+          <span class="nombre">farmastock</span>
+        </a>
+        <span class="avatar" [class.operador]="!rol.esSupervisor()">{{ rol.iniciales() }}</span>
+      </header>
+    }
+    <main>
+      <router-outlet />
+    </main>
+  </mat-sidenav-content>
+</mat-sidenav-container>

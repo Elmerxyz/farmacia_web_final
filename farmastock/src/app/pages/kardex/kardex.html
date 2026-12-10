@@ -1,0 +1,180 @@
+<section class="hero">
+  <div>
+    <p class="saludo">Control de inventario</p>
+    <h1>Kardex de movimientos</h1>
+    <p class="subtitulo">Entradas, salidas y ajustes. El stock se calcula siempre con la suma de los movimientos.</p>
+  </div>
+</section>
+
+<mat-form-field appearance="outline" class="selector" subscriptSizing="dynamic">
+  <mat-label>Producto</mat-label>
+  <mat-icon matPrefix class="prefijo">inventory_2</mat-icon>
+  <mat-select [value]="productoId()" (selectionChange)="seleccionar($event.value)">
+    @for (p of productos(); track p.id) {
+      <mat-option [value]="'' + p.id">{{ p.sku }} · {{ p.nombre }}{{ p.activo ? '' : ' (descontinuado)' }}</mat-option>
+    }
+  </mat-select>
+</mat-form-field>
+
+@if (producto(); as p) {
+  <section class="panel">
+    <!-- Resumen del producto -->
+    <article class="tarjeta resumen">
+      <div class="cabecera-producto">
+        <span class="icono"><mat-icon>{{ iconoCategoria[p.categoria] ?? 'medication' }}</mat-icon></span>
+        <div>
+          <h2>{{ p.nombre }}</h2>
+          <p class="suave"><span class="mono">{{ p.sku }}</span> · <span class="mono">{{ p.codigoBarras }}</span></p>
+        </div>
+      </div>
+
+      <div class="stock" [class.critico]="critico()">
+        <span class="etiqueta">Stock calculado</span>
+        <strong>{{ stock() }}</strong>
+        <span class="formula">{{ totalEntradas() }} entradas − {{ totalSalidas() }} salidas</span>
+      </div>
+
+      <div class="fila-datos">
+        <span>Stock mínimo <strong>{{ p.stockMinimo }}</strong></span>
+        @if (critico()) {
+          <span class="badge critico"><span class="punto"></span>Punto de reorden</span>
+        } @else {
+          <span class="badge ok"><span class="punto"></span>Stock normal</span>
+        }
+      </div>
+    </article>
+
+    <!-- Registrar movimiento -->
+    <article class="tarjeta formulario">
+      <h3>Registrar movimiento</h3>
+      @if (!p.activo) {
+        <p class="aviso">Producto descontinuado: solo se puede consultar su historial.</p>
+      } @else {
+        <form [formGroup]="form" (ngSubmit)="registrar()" novalidate>
+          <mat-button-toggle-group formControlName="tipo" class="tipos" aria-label="Tipo de movimiento">
+            <mat-button-toggle value="entrada"><mat-icon>south_west</mat-icon> Entrada</mat-button-toggle>
+            <mat-button-toggle value="salida"><mat-icon>north_east</mat-icon> Salida</mat-button-toggle>
+            <mat-button-toggle value="merma"><mat-icon>heart_broken</mat-icon> Merma</mat-button-toggle>
+          </mat-button-toggle-group>
+
+          <div class="campos">
+            <mat-form-field appearance="outline">
+              <mat-label>Cantidad</mat-label>
+              <input matInput type="number" min="1" step="1" formControlName="cantidad" />
+              @if (form.controls.cantidad.hasError('required')) {
+                <mat-error>Ingrese una cantidad.</mat-error>
+              } @else if (form.controls.cantidad.hasError('enteroPositivo')) {
+                <mat-error>Debe ser un entero positivo.</mat-error>
+              }
+            </mat-form-field>
+
+            <mat-form-field appearance="outline" class="motivo">
+              <mat-label>Motivo</mat-label>
+              <input matInput formControlName="motivo" maxlength="80"
+                     [placeholder]="form.controls.tipo.value === 'entrada' ? 'Compra a proveedor' : 'Venta mostrador'" />
+              @if (form.controls.motivo.hasError('required')) {
+                <mat-error>Indique el motivo.</mat-error>
+              } @else if (form.controls.motivo.hasError('minlength')) {
+                <mat-error>Mínimo 3 caracteres.</mat-error>
+              }
+            </mat-form-field>
+          </div>
+
+          @if (form.hasError('stockInsuficiente')) {
+            <p class="error-grupo" role="alert">
+              <mat-icon inline>block</mat-icon>
+              Stock insuficiente: solo hay {{ stock() }} unidades disponibles.
+            </p>
+          }
+
+          <button mat-flat-button class="btn-primario" type="submit" [disabled]="guardando()">
+            {{ guardando() ? 'Registrando...' : 'Registrar ' + etiquetaTipo[form.controls.tipo.value].toLowerCase() }}
+          </button>
+        </form>
+      }
+    </article>
+  </section>
+
+  <!-- Historial -->
+  <div class="herramientas">
+    <h2>Historial</h2>
+    <span class="suave">Los movimientos confirmados no se editan ni se borran.</span>
+  </div>
+
+  <mat-progress-bar mode="indeterminate" [class.oculta]="!cargando()" />
+
+  @if (error()) {
+    <div class="aviso-error" role="alert"><mat-icon>cloud_off</mat-icon> {{ error() }}</div>
+  }
+
+  <div class="contenedor-tabla">
+    <table mat-table [dataSource]="filas()">
+      <ng-container matColumnDef="fecha">
+        <th mat-header-cell *matHeaderCellDef>Fecha</th>
+        <td mat-cell *matCellDef="let m">{{ m.fecha | date: 'dd/MM/yyyy HH:mm' }}</td>
+      </ng-container>
+
+      <ng-container matColumnDef="tipo">
+        <th mat-header-cell *matHeaderCellDef>Tipo</th>
+        <td mat-cell *matCellDef="let m"><span class="badge tipo-{{ m.tipo }}">{{ etiqueta(m.tipo) }}</span></td>
+      </ng-container>
+
+      <ng-container matColumnDef="cantidad">
+        <th mat-header-cell *matHeaderCellDef class="num">Cantidad</th>
+        <td mat-cell *matCellDef="let m" class="num cantidad" [class.positiva]="m.cantidad > 0" [class.negativa]="m.cantidad < 0">
+          {{ m.cantidad > 0 ? '+' : '' }}{{ m.cantidad }}
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="saldo">
+        <th mat-header-cell *matHeaderCellDef class="num">Saldo</th>
+        <td mat-cell *matCellDef="let m" class="num"><strong>{{ m.saldo }}</strong></td>
+      </ng-container>
+
+      <ng-container matColumnDef="motivo">
+        <th mat-header-cell *matHeaderCellDef>Motivo</th>
+        <td mat-cell *matCellDef="let m">
+          {{ m.motivo }}
+          @if (noReversible(m) === 'Este movimiento ya fue revertido.') {
+            <span class="badge revertido">Revertido</span>
+          }
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="usuario">
+        <th mat-header-cell *matHeaderCellDef>Usuario</th>
+        <td mat-cell *matCellDef="let m" class="suave">{{ m.usuario }}</td>
+      </ng-container>
+
+      <ng-container matColumnDef="acciones">
+        <th mat-header-cell *matHeaderCellDef class="num">#</th>
+        <td mat-cell *matCellDef="let m" class="num acciones">
+          <span class="id">#{{ m.id }}</span>
+          @let motivo = noReversible(m);
+          @let permitido = rol.puede('ajuste-inverso');
+          <span [matTooltip]="!permitido ? 'Solo el supervisor aprueba ajustes' : (motivo ?? 'Registrar ajuste inverso')">
+            <button mat-icon-button [disabled]="!permitido || !!motivo || !p.activo"
+                    aria-label="Registrar ajuste inverso" (click)="revertir(m)">
+              <mat-icon>undo</mat-icon>
+            </button>
+          </span>
+        </td>
+      </ng-container>
+
+      <tr mat-header-row *matHeaderRowDef="columnas"></tr>
+      <tr mat-row *matRowDef="let m; columns: columnas" [class.fila-ajuste]="m.tipo === 'ajuste'"></tr>
+      <tr class="mat-row" *matNoDataRow>
+        <td class="mat-cell vacio" [attr.colspan]="columnas.length">
+          @if (!cargando()) { Este producto aún no tiene movimientos. }
+        </td>
+      </tr>
+    </table>
+  </div>
+} @else {
+  <div class="vacio-grande">
+    <mat-icon>receipt_long</mat-icon>
+    <h2>Elija un producto</h2>
+    <p class="suave">Seleccione un producto para ver su historial y registrar entradas o salidas.</p>
+    <a mat-button class="btn-enlace" routerLink="/productos">Ir al catálogo</a>
+  </div>
+}

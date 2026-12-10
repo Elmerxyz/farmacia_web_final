@@ -1,0 +1,121 @@
+.cabecera-dialogo {
+  position: relative;
+  border-bottom: 1px solid var(--fs-borde);
+
+  h2 {
+    margin: 0;
+    padding: 18px 56px !important;
+    text-align: center;
+    font-size: 1rem !important;
+    font-weight: 700 !important;
+    letter-spacing: 0 !important;
+  }
+  h2::before { display: none; }
+
+  .cerrar {
+    position: absolute;
+    left: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 1;
+  }
+}
+
+mat-dialog-content {
+  padding-top: 8px !important;
+}
+
+fieldset {
+  border: 0;
+  border-bottom: 1px solid var(--fs-borde);
+  padding: 20px 0 8px;
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  align-items: center;
+
+  &:last-of-type { border-bottom: 0; }
+
+  legend {
+    float: left;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 14px;
+    padding: 0;
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: #222;
+
+    mat-icon {
+      display: grid;
+      place-items: center;
+      width: 32px;
+      height: 32px;
+      font-size: 18px;
+      border-radius: 10px;
+      background: #fff1e6;
+      color: var(--fs-naranja);
+    }
+  }
+
+  mat-form-field { flex: 1 1 200px; }
+}
+
+.ancho-completo { flex-basis: 100% !important; }
+
+.mat-mdc-slide-toggle {
+  margin: 4px 0 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--fs-borde);
+  border-radius: 12px;
+}
+
+.mayusculas { text-transform: uppercase; }
+
+.error-grupo {
+  flex-basis: 100%;
+  margin: -4px 0 14px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: #fdecec;
+  color: #b3261e;
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.alerta-error {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  margin: 12px 0 4px;
+  border-radius: 12px;
+  background: #fdecec;
+  color: #b3261e;
+  font-weight: 500;
+}
+
+.pie-dialogo {
+  justify-content: space-between !important;
+  padding: 14px 24px 18px !important;
+  border-top: 1px solid var(--fs-borde);
+}
+
+.prefijo { margin: 0 4px 0 10px; color: var(--fs-texto-suave); }
+
+.aviso-rol {
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: -4px 0 12px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #f4f4f4;
+  color: #5f6368;
+  font-size: 0.85rem;
+  font-weight: 500;
+}

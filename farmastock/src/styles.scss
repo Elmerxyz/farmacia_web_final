@@ -1,0 +1,101 @@
+// Tema FarmaStock: estilo limpio tipo Airbnb con naranja cálido como color primario.
+@use '@angular/material' as mat;
+
+html {
+  @include mat.theme((
+    color: (
+      primary: mat.$orange-palette,
+      tertiary: mat.$yellow-palette,
+    ),
+    typography: 'Plus Jakarta Sans',
+    density: 0,
+  ));
+
+  // Ajuste fino de colores del sistema (Material 3)
+  @include mat.theme-overrides((
+    primary: #f26a1b,
+    on-primary: #ffffff,
+    primary-container: #fff1e6,
+    on-primary-container: #7a2e05,
+    secondary-container: #fff1e6,
+    on-secondary-container: #7a2e05,
+    surface: #ffffff,
+    surface-container-lowest: #ffffff,
+    surface-container-low: #fafafa,
+    surface-container: #f7f7f7,
+    surface-container-high: #f1f1f1,
+    surface-container-highest: #ebebeb,
+    on-surface: #222222,
+    on-surface-variant: #6a6a6a,
+    outline: #b0b0b0,
+    outline-variant: #ebebeb,
+  ));
+
+  @include mat.form-field-overrides((
+    outlined-container-shape: 12px,
+  ));
+  @include mat.dialog-overrides((
+    container-shape: 24px,
+  ));
+}
+
+:root {
+  --fs-naranja: #f26a1b;
+  --fs-naranja-oscuro: #d9530b;
+  --fs-ambar: #ffb020;
+  --fs-degradado: linear-gradient(90deg, #ff9a1f 0%, #f26a1b 55%, #e4520a 100%);
+  --fs-sombra: 0 6px 16px rgba(0, 0, 0, 0.08);
+  --fs-sombra-hover: 0 10px 28px rgba(0, 0, 0, 0.14);
+  --fs-borde: #ebebeb;
+  --fs-texto-suave: #6a6a6a;
+}
+
+html, body { height: 100%; }
+
+body {
+  color-scheme: light;
+  margin: 0;
+  background: #ffffff;
+  color: var(--mat-sys-on-surface);
+  font: var(--mat-sys-body-medium);
+  font-family: 'Plus Jakarta Sans', 'Helvetica Neue', sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+// Botón principal con degradado cálido (estilo "Reservar" de Airbnb)
+.btn-primario.mat-mdc-unelevated-button {
+  background: var(--fs-degradado);
+  color: #fff;
+  font-weight: 600;
+  height: 48px;
+  padding: 0 24px;
+  border-radius: 12px;
+  letter-spacing: 0;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+
+  &:hover { box-shadow: 0 6px 18px rgba(242, 106, 27, 0.35); }
+  &:active { transform: scale(0.97); }
+  &:disabled { background: #dddddd; color: #fff; }
+}
+
+// Botón secundario "texto subrayado" de Airbnb
+.btn-enlace.mat-mdc-button {
+  --mat-button-text-label-text-color: #222222;
+  --mat-button-text-state-layer-color: #222222;
+  color: #222;
+  font-weight: 600;
+  text-decoration: underline;
+  letter-spacing: 0;
+}
+
+// Diálogos: sombra suave
+.mat-mdc-dialog-surface { box-shadow: 0 12px 40px rgba(0, 0, 0, 0.18) !important; }
+
+// Snackbar oscuro y redondeado
+.mat-mdc-snack-bar-container .mdc-snackbar__surface {
+  border-radius: 12px !important;
+  background: #222 !important;
+}
+.mat-mdc-snack-bar-container .mat-mdc-snack-bar-action { color: var(--fs-ambar) !important; }
+
+.mat-mdc-tooltip-surface { border-radius: 8px !important; }
